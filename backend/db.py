@@ -103,6 +103,18 @@ CREATE TABLE IF NOT EXISTS categories (
     name        TEXT UNIQUE,
     description TEXT
 );
+
+CREATE TABLE IF NOT EXISTS calendar_events (
+    id           TEXT PRIMARY KEY,
+    booking_id   TEXT REFERENCES bookings(id),
+    provider_id  TEXT,
+    event_title  TEXT,
+    start_time   TEXT,
+    end_time     TEXT,
+    location     TEXT,
+    status       TEXT DEFAULT 'scheduled',
+    created_at   TEXT DEFAULT (datetime('now'))
+);
 """
 
 # ---------------------------------------------------------------------------
@@ -217,6 +229,10 @@ def generate_notification_id() -> str:
 
 def generate_dispute_id() -> str:
     return f"disp_{uuid.uuid4().hex[:10]}"
+
+
+def generate_calendar_id() -> str:
+    return f"cal_{uuid.uuid4().hex[:10]}"
 
 
 if __name__ == "__main__":

@@ -30,6 +30,7 @@ from db import (
     generate_booking_id,
     generate_notification_id,
     generate_dispute_id,
+    generate_calendar_id,
 )
 
 # ---------------------------------------------------------------------------
@@ -826,4 +827,51 @@ def handle_dispute(
         "resolution":   resolution,
         "status":       "resolved",
         "next_action":  next_action,
+    }
+
+
+# ---------------------------------------------------------------------------
+# TOOL 12 — create_calendar_event
+# ---------------------------------------------------------------------------
+
+def create_calendar_event(
+    booking_id:      str,
+    provider_id:     str,
+    service_type:    str,
+    scheduled_at:    str,
+    location:        str,
+    estimated_hours: float = 2.0,
+) -> dict:
+    """Block the provider slot and simulate a user calendar invite."""
+    event_id = generate_calendar_id()
+    title    = f"{service_type} — {location}"
+
+    start = datetime.fromisoformat(scheduled_at)
+    end   = start + timedelta(hours=estimated_hours)
+
+    conn = get_db()
+    try:
+        conn.execute(
+            """
+            INSERT INTO calendar_events
+                (id, booking_id, provider_id, event_title,
+                 start_time, end_time, location, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'scheduled')
+            """,
+            (event_id, booking_id, provider_id, title,
+             start.isoformat(), end.isoformat(), location),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    return {
+        "event_id":   event_id,
+        "title":      title,
+        "start_time": start.isoformat(),
+        "end_time":   end.isoformat(),
+        "duration":   f"{int(estimated_hours)}h",
+        "location":   location,
+        "status":     "scheduled",
+        "note":       "Provider slot blocked. User calendar invite simulated.",
     }

@@ -29,6 +29,7 @@ from tools import (
     create_booking,
     simulate_notification,
     handle_dispute,
+    create_calendar_event,
 )
 
 app = FastAPI(title="RozgaarAI API", version="1.0.0")
@@ -137,6 +138,25 @@ async def get_provider(provider_id: str):
 
 
 # ---------------------------------------------------------------------------
+# GET /api/calendar/{booking_id}
+# ---------------------------------------------------------------------------
+
+@app.get("/api/calendar/{booking_id}")
+async def get_calendar_event(booking_id: str):
+    conn = get_db()
+    try:
+        row = conn.execute(
+            "SELECT * FROM calendar_events WHERE booking_id = ?",
+            (booking_id,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise HTTPException(404, "No calendar event found")
+    return dict(row)
+
+
+# ---------------------------------------------------------------------------
 # POST /api/request — full agentic pipeline
 # ---------------------------------------------------------------------------
 
@@ -185,6 +205,7 @@ async def service_request(body: ServiceRequest):
             "agent_steps":            agent_steps,
         }
 
+    confidence       = intent["confidence"]
     service_type     = intent["service_type"]
     area             = intent["location"]["area"] or "G-13"
     city             = intent["location"]["city"]
@@ -192,6 +213,16 @@ async def service_request(body: ServiceRequest):
     is_urgent        = intent["time"]["is_urgent"]
     is_tomorrow      = intent["time"]["is_tomorrow"]
     budget_sensitive = intent["budget_sensitive"]
+
+    # ADAPTATION 1 — confidence-based branching
+    search_radius = 10.0
+    if 0.6 <= confidence < 0.9:
+        record("confidence_check", {
+            "action":     "proceeding_with_caution",
+            "confidence": confidence,
+            "note":       "Lower confidence — applying stricter scoring weights",
+        })
+        search_radius = 15.0
 
     # ── Step 2: Classify complexity ───────────────────────────────────────
     cx_result  = classify_complexity(service_type, body.message)
@@ -203,33 +234,44 @@ async def service_request(body: ServiceRequest):
 
     # ── Step 3: Discover providers ────────────────────────────────────────
     slot_for_search = time_slot if time_slot != "now" else "09:00"
-    providers = find_providers(service_type, area, city, 10.0, slot_for_search)
+    providers = find_providers(service_type, area, city, search_radius, slot_for_search)
     record("find_providers", {
         "found":     len(providers),
         "area":      area,
-        "radius_km": 10.0,
+        "radius_km": search_radius,
     })
 
-    # ── Decision: expand radius if too few candidates ─────────────────────
-    if 0 < len(providers) < 3:
+    # ADAPTATION 2 — no providers found → radius expansion to 20 km
+    if len(providers) == 0:
+        record("radius_expanded", {
+            "original_radius": 10,
+            "new_radius":      20,
+            "reason":          "No providers found — expanding search",
+        })
+        providers = find_providers(service_type, area, city, 20.0, slot_for_search)
+        if not providers:
+            return {
+                "status":      "no_providers",
+                "message":     "No providers found in your area. Try a nearby sector.",
+                "agent_steps": agent_steps,
+            }
+    elif 0 < len(providers) < 3:
         expanded = find_providers(service_type, area, city, 20.0, slot_for_search)
         if len(expanded) > len(providers):
-            providers = expanded
+            orig_count = len(providers)
+            providers  = expanded
             record("radius_expanded", {
-                "reason":    f"Only {len(providers)} provider(s) in 10km — agent expanded to 20km",
-                "new_count": len(expanded),
+                "reason":    f"Only {orig_count} provider(s) in {search_radius}km — agent expanded to 20km",
+                "new_count": len(providers),
                 "decision":  "auto-expanded search radius for better candidate pool",
             })
 
-    if not providers:
-        return {
-            "status":      "no_providers",
-            "message":     "No providers found in your area. Try a nearby sector.",
-            "agent_steps": agent_steps,
-        }
-
     # ── Step 4: Score providers ───────────────────────────────────────────
-    budget_str = "low" if budget_sensitive else "medium"
+    # ADAPTATION 1: low confidence forces "medium" regardless of user preference
+    if 0.6 <= confidence < 0.9:
+        budget_str = "medium"
+    else:
+        budget_str = "low" if budget_sensitive else "medium"
     scored     = score_providers(providers, complexity, budget_str, slot_for_search)
     if not scored:
         return {
@@ -261,6 +303,19 @@ async def service_request(body: ServiceRequest):
         "urgency":   urgency,
     })
 
+    # ADAPTATION 4 — budget sensitivity → re-rank with price weight 0.30
+    if budget_sensitive and price["min_price"] > 3000:
+        record("budget_adaptation", {
+            "action":         "Switching to budget-friendly provider",
+            "original_price": price["min_price"],
+            "note":           "User indicated low budget — re-ranking with price weight 0.30",
+        })
+        budget_scored = score_providers(providers, complexity, "low", slot_for_search)
+        if budget_scored:
+            scored = budget_scored
+            top    = scored[0]
+            price  = calculate_price(top, complexity, urgency, False, 2, 0.0)
+
     # ── Step 6: Check slot conflict ───────────────────────────────────────
     conflict = check_slot_conflict(top["provider_id"], slot_for_search, "today")
     record("check_slot_conflict", {
@@ -268,15 +323,23 @@ async def service_request(body: ServiceRequest):
         "slot":         slot_for_search,
     })
 
+    # ADAPTATION 3 — slot conflict → provider swap with explanation
     selected = top
-    if conflict["has_conflict"] and len(scored) > 1:
-        for alt in scored[1:]:
-            alt_conflict = check_slot_conflict(alt["provider_id"], slot_for_search, "today")
-            if not alt_conflict["has_conflict"]:
-                selected = alt
-                price    = calculate_price(alt, complexity, urgency, False, 2, 0.0)
-                record("slot_fallback", {"selected": selected["name"]})
-                break
+    if conflict["has_conflict"]:
+        record("provider_swap", {
+            "original_provider": top["name"],
+            "reason":            "Slot conflict detected",
+            "action":            "Selecting next best provider",
+            "new_provider":      scored[1]["name"] if len(scored) > 1 else "none",
+        })
+        if len(scored) > 1:
+            for alt in scored[1:]:
+                alt_conflict = check_slot_conflict(alt["provider_id"], slot_for_search, "today")
+                if not alt_conflict["has_conflict"]:
+                    selected = alt
+                    price    = calculate_price(alt, complexity, urgency, False, 2, 0.0)
+                    record("slot_fallback", {"selected": selected["name"]})
+                    break
 
     # ── Decision: if selected still has conflict, negotiate next slot ─────
     if check_slot_conflict(selected["provider_id"], slot_for_search, "today")["has_conflict"]:
@@ -313,6 +376,23 @@ async def service_request(body: ServiceRequest):
     record("create_booking", {
         "booking_id": booking["booking_id"],
         "status":     booking["status"],
+    })
+
+    # ── Step 7b: Create calendar event ───────────────────────────────────
+    cal_event = create_calendar_event(
+        booking_id      = booking["booking_id"],
+        provider_id     = selected["provider_id"],
+        service_type    = service_type,
+        scheduled_at    = scheduled_at,
+        location        = area,
+        estimated_hours = 2.0,
+    )
+    record("calendar_updated", {
+        "event_id":   cal_event["event_id"],
+        "start_time": cal_event["start_time"],
+        "end_time":   cal_event["end_time"],
+        "duration":   cal_event["duration"],
+        "note":       cal_event["note"],
     })
 
     # ── Agent evaluation: observe → evaluate → conclude ───────────────────

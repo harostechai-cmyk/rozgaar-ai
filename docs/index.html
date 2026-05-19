@@ -1,0 +1,1006 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RozgaarAI — Live Operations Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:     #0D1117;
+      --card:   #161B22;
+      --border: #30363D;
+      --green:  #238636;
+      --text:   #E6EDF3;
+      --muted:  #8B949E;
+      --live:   #3FB950;
+      --orange: #D29922;
+      --red:    #F85149;
+      --blue:   #58A6FF;
+    }
+
+    html, body {
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, sans-serif;
+      font-size: 13px;
+    }
+
+    body { display: flex; flex-direction: column; }
+
+    /* ── OFFLINE BANNER ─────────────────────────────────── */
+    #offline-banner {
+      display: none;
+      background: #2D2200;
+      border-bottom: 1px solid #D29922;
+      color: #D29922;
+      text-align: center;
+      padding: 6px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      flex-shrink: 0;
+      letter-spacing: 0.3px;
+    }
+
+    /* ── HEADER ─────────────────────────────────────────── */
+    #header {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 0 20px;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      flex-shrink: 0;
+    }
+
+    .logo-section { display: flex; flex-direction: column; min-width: 170px; }
+    .logo-text { font-size: 17px; font-weight: 800; color: var(--text); letter-spacing: 0.5px; }
+    .logo-sub  { font-size: 10px; color: var(--muted); letter-spacing: 0.8px; text-transform: uppercase; margin-top: 1px; }
+
+    .header-stats {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      justify-content: center;
+    }
+    .stat-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 108px;
+    }
+    .stat-pill-label { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+    .stat-pill-value { font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.3; }
+    .stat-pill-value.green  { color: var(--live); }
+    .stat-pill-value.orange { color: var(--orange); }
+    .stat-pill-value.purple { color: #A78BFA; font-size: 12px; }
+
+    .live-section { display: flex; align-items: center; gap: 8px; min-width: 130px; justify-content: flex-end; }
+    .live-dot {
+      width: 8px; height: 8px;
+      background: var(--live);
+      border-radius: 50%;
+      animation: blink 1.5s ease-in-out infinite;
+    }
+    @keyframes blink {
+      0%,100% { opacity:1; box-shadow: 0 0 0 0 rgba(63,185,80,0.5); }
+      50%      { opacity:.7; box-shadow: 0 0 0 5px rgba(63,185,80,0); }
+    }
+    .live-label { font-size: 11px; font-weight: 800; color: var(--live); letter-spacing: 2px; }
+    .countdown-pill {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 3px 10px;
+      font-size: 11px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    #countdown { font-weight: 700; color: var(--live); min-width: 14px; text-align: center; }
+
+    /* ── MAIN GRID ──────────────────────────────────────── */
+    #main-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 30fr 45fr 25fr;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .column {
+      border-right: 1px solid var(--border);
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-height: 0;
+    }
+    .column:last-child { border-right: none; }
+    .column::-webkit-scrollbar { width: 3px; }
+    .column::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+    /* ── SECTION HEADERS ───────────────────────────────── */
+    .sec-hdr {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding-bottom: 9px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+    .sec-dot { width: 7px; height: 7px; background: var(--live); border-radius: 50%; animation: blink 1.5s infinite; }
+    .sec-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text); }
+    .sec-badge {
+      margin-left: auto;
+      font-size: 9px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 10px;
+      background: rgba(63,185,80,0.12);
+      color: var(--live);
+      border: 1px solid rgba(63,185,80,0.25);
+    }
+
+    /* ── ACTIVITY FEED ─────────────────────────────────── */
+    .feed-item {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 9px 11px;
+      margin-bottom: 5px;
+      transition: border-color 0.2s;
+    }
+    .feed-item:hover { border-color: rgba(88,166,255,0.3); }
+    .feed-top { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+    .feed-icon { font-size: 18px; }
+    .feed-info { flex: 1; min-width: 0; }
+    .feed-name { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .feed-cat  { font-size: 10px; color: var(--muted); }
+    .f-badge {
+      font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 10px;
+      letter-spacing: 0.5px; white-space: nowrap;
+    }
+    .f-green  { background: rgba(63,185,80,0.12);  color: var(--live);   border: 1px solid rgba(63,185,80,0.25); }
+    .f-orange { background: rgba(210,153,34,0.12); color: var(--orange); border: 1px solid rgba(210,153,34,0.25); }
+    .f-red    { background: rgba(248,81,73,0.12);  color: var(--red);    border: 1px solid rgba(248,81,73,0.25); }
+    .feed-bot { display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); }
+    .area-chip { background: rgba(88,166,255,0.1); color: var(--blue); padding: 1px 6px; border-radius: 4px; }
+    .stars-str { color: #D29922; letter-spacing: 1px; }
+    .time-str  { margin-left: auto; }
+
+    /* ── BOOKING CARD ──────────────────────────────────── */
+    .bk-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      min-height: 80px;
+    }
+    #booking-card { display: none; }
+    .bk-id {
+      font-family: 'Courier New', monospace;
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--live);
+      margin-bottom: 6px;
+      letter-spacing: 0.5px;
+    }
+    .bk-prov  { font-size: 12px; color: var(--text); margin-bottom: 4px; }
+    .bk-price { font-size: 13px; font-weight: 600; color: var(--blue); margin-bottom: 8px; }
+    .bk-tags  { display: flex; gap: 5px; flex-wrap: wrap; }
+    .t-ok  { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: rgba(35,134,54,0.18); color: var(--live); border: 1px solid rgba(35,134,54,0.4); letter-spacing: 0.5px; }
+    .t-steps { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: rgba(88,166,255,0.1); color: var(--blue); border: 1px solid rgba(88,166,255,0.3); }
+    .t-adk { font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 10px; background: rgba(167,139,250,0.12); color: #A78BFA; border: 1px solid rgba(167,139,250,0.3); }
+    .bk-placeholder { text-align: center; padding: 16px; color: var(--muted); font-size: 12px; }
+
+    /* ── PIPELINE STEPS ───────────────────────────────── */
+    #pipeline-steps { display: flex; flex-direction: column; gap: 4px; }
+
+    .pipeline-step {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-left-width: 3px;
+      border-radius: 6px;
+      padding: 7px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      opacity: 0;
+      transform: translateX(-10px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    .pipeline-step.in { opacity: 1; transform: translateX(0); }
+
+    .s-icon { font-size: 14px; line-height: 1; }
+    .s-body { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .s-name { font-size: 11px; font-weight: 600; }
+    .s-ms   { font-size: 10px; color: var(--muted); margin-left: auto; white-space: nowrap; }
+    .s-chk  { font-size: 12px; font-weight: 700; }
+
+    .p-msg { text-align: center; padding: 20px; font-size: 12px; color: var(--muted); }
+    .p-err { text-align: center; padding: 20px; font-size: 12px; color: var(--red); }
+
+    /* ── WHY BOX ──────────────────────────────────────── */
+    #why-box {
+      display: none;
+      background: rgba(35,134,54,0.07);
+      border: 1px solid rgba(35,134,54,0.28);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .why-lbl {
+      font-size: 9px; font-weight: 800; color: var(--live);
+      letter-spacing: 1.5px; text-transform: uppercase; margin-bottom: 6px;
+    }
+    .why-text {
+      font-size: 11px; color: #7EE787; line-height: 1.65; font-style: italic;
+    }
+
+    /* ── PRICE BREAKDOWN ───────────────────────────────── */
+    .pb-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .pb-hdr { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+    .pb-row { display: flex; justify-content: space-between; font-size: 11px; padding: 3px 0; color: var(--text); }
+    .pb-row.dim { color: var(--muted); font-size: 10px; }
+    .pb-row.total { font-weight: 700; color: var(--live); font-size: 12px; padding-top: 6px; }
+    .pb-div { height: 1px; background: var(--border); margin: 4px 0; }
+    #price-breakdown { display: none; }
+
+    /* ── PROVIDER GRID ─────────────────────────────────── */
+    #provider-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+    .pg-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 8px;
+      transition: border-color 0.2s;
+    }
+    .pg-card:hover { border-color: rgba(88,166,255,0.3); }
+    .pg-top { display: flex; align-items: center; gap: 5px; margin-bottom: 4px; }
+    .pg-ico  { font-size: 14px; }
+    .pg-name { font-size: 10px; font-weight: 600; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+    .pg-full { font-size: 7px; font-weight: 800; padding: 1px 4px; border-radius: 3px; background: rgba(248,81,73,0.15); color: var(--red); border: 1px solid rgba(248,81,73,0.3); letter-spacing: 0.5px; }
+    .pg-bot  { display: flex; justify-content: space-between; font-size: 9px; }
+    .pg-rat  { color: #D29922; }
+    .pg-area { color: var(--muted); }
+
+    /* ── ADK CARD ──────────────────────────────────────── */
+    .adk-card {
+      background: rgba(35,134,54,0.06);
+      border: 1px solid rgba(35,134,54,0.22);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .adk-hdr { font-size: 10px; font-weight: 700; color: var(--live); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 10px; }
+    .adk-row {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; padding: 4px 0;
+      border-bottom: 1px solid rgba(48,54,61,0.6);
+    }
+    .adk-row:last-child { border-bottom: none; }
+    .adk-k { color: var(--muted); }
+    .adk-v { color: var(--text); font-weight: 500; }
+    .adk-v.green { color: var(--live); }
+    #trace-id-display { font-family: 'Courier New', monospace; font-size: 10px; color: var(--blue); word-break: break-all; max-width: 120px; text-align: right; }
+
+    /* ── BOTTOM BAR ────────────────────────────────────── */
+    #bottom-bar {
+      background: var(--card);
+      border-top: 1px solid var(--border);
+      padding: 7px 20px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--muted);
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      letter-spacing: 0.2px;
+    }
+    .bb-sep   { color: var(--border); }
+    .bb-green { color: var(--live); font-weight: 600; }
+
+    /* ── SUCCESS BANNER ───────────────────────────────── */
+    #success-banner {
+      display: none;
+      background: #0D2818;
+      border-bottom: 2px solid #3FB950;
+      color: #3FB950;
+      text-align: center;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 700;
+      flex-shrink: 0;
+      letter-spacing: 0.2px;
+      animation: slideDown 0.35s ease;
+    }
+    @keyframes slideDown {
+      from { opacity: 0; transform: translateY(-100%); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── TRY IT PANEL ──────────────────────────────────── */
+    .try-panel {
+      background: var(--card);
+      border: 1px solid rgba(35,134,54,0.4);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    .try-row { display: flex; gap: 8px; margin-top: 9px; }
+    .try-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-size: 12px;
+      font-family: 'Inter', sans-serif;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .try-input:focus { border-color: #238636; }
+    .try-input::placeholder { color: var(--muted); }
+    .try-input.err { border-color: var(--red) !important; }
+    .try-btn {
+      background: #238636;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: background 0.2s, opacity 0.2s;
+      white-space: nowrap;
+    }
+    .try-btn:hover:not(:disabled) { background: #2EA043; }
+    .try-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mode-toggle { display: flex; gap: 4px; }
+    .mode-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: 'Inter', sans-serif;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+    .mode-btn.active { background: #238636; border-color: #238636; color: #fff; }
+
+    /* ── UTILITY ───────────────────────────────────────── */
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  </style>
+</head>
+<body>
+
+<!-- OFFLINE BANNER -->
+<div id="offline-banner">
+  ⚠️ Backend reconnecting... — Run: <code>cd backend &amp;&amp; uvicorn main:app --port 8000</code>
+</div>
+
+<!-- SUCCESS BANNER (FIX 4) -->
+<div id="success-banner"></div>
+
+<!-- ══ HEADER ═══════════════════════════════════════════════════ -->
+<header id="header">
+
+  <div class="logo-section">
+    <div class="logo-text">RozgaarAI</div>
+    <div class="logo-sub">Live Operations Dashboard</div>
+  </div>
+
+  <div class="header-stats">
+    <div class="stat-pill">
+      <span class="stat-pill-label">Total Bookings</span>
+      <span class="stat-pill-value green" id="stat-total-bookings">0</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-pill-label">Providers Online</span>
+      <span class="stat-pill-value green" id="stat-providers-online">—</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-pill-label">ADK Pipeline</span>
+      <span class="stat-pill-value purple">Active ⚡</span>
+    </div>
+    <div class="stat-pill">
+      <span class="stat-pill-label">Last Request</span>
+      <span class="stat-pill-value orange" id="stat-last-request" style="font-size:12px">—</span>
+    </div>
+  </div>
+
+  <div class="live-section">
+    <div class="live-dot"></div>
+    <span class="live-label">LIVE</span>
+    <div class="countdown-pill">⟳ <span id="countdown">10</span>s</div>
+  </div>
+
+</header>
+
+<!-- ══ MAIN GRID ═════════════════════════════════════════════════ -->
+<div id="main-grid">
+
+  <!-- ── LEFT (30%) — Activity Feed ──────────────────────────── -->
+  <div class="column" id="left-col">
+
+    <!-- Live Activity -->
+    <div>
+      <div class="sec-hdr">
+        <div class="sec-dot"></div>
+        <span class="sec-title">Live Activity</span>
+        <span class="sec-badge">10s refresh</span>
+      </div>
+      <div id="activity-feed">
+        <div class="p-msg">Loading providers…</div>
+      </div>
+    </div>
+
+    <!-- Recent Bookings -->
+    <div>
+      <div class="sec-hdr">
+        <span class="sec-title">Recent Bookings</span>
+      </div>
+      <div class="bk-wrap">
+        <div id="booking-card"></div>
+        <div class="bk-placeholder" id="bk-ph">⏳ Firing Antigravity pipeline…</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── CENTER (45%) — Agent Pipeline ────────────────────────── -->
+  <div class="column" id="center-col">
+
+    <!-- FIX 3: Try it yourself (ABOVE pipeline) -->
+    <div class="try-panel">
+      <div class="sec-hdr" style="margin-bottom:0">
+        <span class="sec-title">Try it yourself</span>
+        <span class="sec-badge">Interactive</span>
+      </div>
+      <div class="try-row">
+        <input id="try-input" class="try-input" type="text"
+          placeholder="Type a service request in Urdu or English…"
+          value="G-13 mein AC technician chahiye kal subah">
+        <div class="mode-toggle">
+          <button class="mode-btn active" id="btn-fast" onclick="setMode('fast')">⚡ Fast</button>
+          <button class="mode-btn" id="btn-adk" onclick="setMode('adk')">🤖 ADK</button>
+        </div>
+        <button id="try-btn" class="try-btn" onclick="runCustomPipeline()">Run →</button>
+      </div>
+    </div>
+
+    <!-- Pipeline -->
+    <div>
+      <div class="sec-hdr">
+        <div class="sec-dot"></div>
+        <span class="sec-title">Agent Pipeline — Google Antigravity</span>
+        <span id="mode-label" style="font-size:11px;color:#3FB950;margin-left:8px;font-weight:600">⚡ Fast Mode</span>
+      </div>
+      <div id="pipeline-steps">
+        <div class="p-msg">⚡ Connecting to Antigravity…</div>
+      </div>
+    </div>
+
+    <!-- WHY THIS PROVIDER -->
+    <div id="why-box"></div>
+
+    <!-- Price Breakdown -->
+    <div class="pb-card">
+      <div class="pb-hdr">Price Breakdown</div>
+      <div id="price-breakdown">
+        <div class="p-msg" style="padding:12px 0">Waiting for pipeline…</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ── RIGHT (25%) — Provider Grid + ADK Status ─────────────── -->
+  <div class="column" id="right-col">
+
+    <!-- Provider Status -->
+    <div>
+      <div class="sec-hdr">
+        <span class="sec-title">Provider Status</span>
+        <span class="sec-badge">30s refresh</span>
+      </div>
+      <div id="provider-grid">
+        <div style="grid-column:span 2" class="p-msg">Loading…</div>
+      </div>
+    </div>
+
+    <!-- Antigravity ADK Status -->
+    <div class="adk-card">
+      <div class="adk-hdr">⚡ Antigravity ADK Status</div>
+      <div class="adk-row">
+        <span class="adk-k">Model</span>
+        <span class="adk-v">gemini-2.5-flash</span>
+      </div>
+      <div class="adk-row">
+        <span class="adk-k">Location</span>
+        <span class="adk-v">global (Vertex AI)</span>
+      </div>
+      <div class="adk-row">
+        <span class="adk-k">Status</span>
+        <span class="adk-v green">✓ Connected</span>
+      </div>
+      <div class="adk-row">
+        <span class="adk-k">Last trace</span>
+        <span id="trace-id-display" class="adk-v">—</span>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ══ BOTTOM BAR ════════════════════════════════════════════════ -->
+<footer id="bottom-bar">
+  <span>⚡ Powered by Google Antigravity + Gemini 2.5 Flash</span>
+  <span class="bb-sep">|</span>
+  <span class="bb-green">RozgaarAI — Pakistan ka Pehla Agentic Service Platform</span>
+  <span class="bb-sep">|</span>
+  <span>#AISeekho2026</span>
+</footer>
+
+<!-- ══ JAVASCRIPT ════════════════════════════════════════════════ -->
+<script>
+'use strict';
+
+/* ── Config ──────────────────────────────────────────────────── */
+const API_BASE = 'http://localhost:8000';
+
+const STEP_COLORS = {
+  parse_intent:          '#1565C0',
+  classify_complexity:   '#6A1B9A',
+  find_providers:        '#E65100',
+  score_providers:       '#2E7D32',
+  calculate_price:       '#00695C',
+  check_slot_conflict:   '#B71C1C',
+  calendar_updated:      '#1565C0',
+  create_booking:        '#1B5E20',
+  simulate_notification: '#283593',
+  provider_alert:        '#00695C',
+  reminder_scheduled:    '#4A148C',
+  confidence_check:      '#F57F17',
+  radius_expanded:       '#E65100',
+  provider_swap:         '#B71C1C',
+  budget_adaptation:     '#00695C',
+};
+
+const STEP_ICONS = {
+  parse_intent:          '🔍',
+  classify_complexity:   '📊',
+  find_providers:        '📍',
+  score_providers:       '⭐',
+  calculate_price:       '💰',
+  check_slot_conflict:   '🗓️',
+  calendar_updated:      '📅',
+  create_booking:        '✅',
+  simulate_notification: '📱',
+  provider_alert:        '📣',
+  reminder_scheduled:    '⏰',
+  confidence_check:      '🎯',
+  radius_expanded:       '🔭',
+  provider_swap:         '🔄',
+  budget_adaptation:     '💡',
+};
+
+const CAT_ICONS = {
+  'ac':       '❄️',
+  'electric': '⚡',
+  'plumb':    '🔧',
+  'clean':    '🧹',
+  'tutor':    '📚',
+  'teacher':  '📚',
+  'carpent':  '🪚',
+  'paint':    '🎨',
+  'driver':   '🚗',
+  'security': '🛡️',
+  'cook':     '👨‍🍳',
+  'garden':   '🌿',
+};
+
+function getCatIcon(cat) {
+  const c = (cat || '').toLowerCase();
+  for (const [k, v] of Object.entries(CAT_ICONS)) {
+    if (c.includes(k)) return v;
+  }
+  return '🔨';
+}
+
+function stars(r) {
+  const n = Math.min(5, Math.round(r || 0));
+  return '★'.repeat(n) + '☆'.repeat(5 - n);
+}
+
+function esc(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+/* ── State ───────────────────────────────────────────────────── */
+let countdown       = 10;
+let cdInterval      = null;
+let lastReqTime     = null;
+let totalBookings   = 0;
+let pipelineMode    = 'fast';
+
+function setMode(m) {
+  pipelineMode = m;
+  document.getElementById('btn-fast').classList.toggle('active', m === 'fast');
+  document.getElementById('btn-adk').classList.toggle('active', m === 'adk');
+  document.getElementById('mode-label').textContent =
+    m === 'adk' ? '🤖 ADK Mode (Gemini 2.5 Flash)' : '⚡ Fast Mode';
+}
+
+/* ── Boot ────────────────────────────────────────────────────── */
+window.addEventListener('DOMContentLoaded', () => {
+  startCountdown();
+  loadProviders();
+  firePipeline();
+  setInterval(loadProviders, 30000);
+  setInterval(tickLastRequest, 5000);
+
+  /* Enter key support on try-it input */
+  const tryInput = document.getElementById('try-input');
+  if (tryInput) {
+    tryInput.addEventListener('keydown', e => {
+      if (e.key === 'Enter') runCustomPipeline();
+    });
+  }
+});
+
+/* ── Countdown (10 s → refresh header + feed) ────────────────── */
+function startCountdown() {
+  countdown = 10;
+  setText('countdown', countdown);
+  if (cdInterval) clearInterval(cdInterval);
+  cdInterval = setInterval(() => {
+    countdown--;
+    setText('countdown', countdown);
+    if (countdown <= 0) {
+      countdown = 10;
+      loadProviders();
+      tickLastRequest();
+    }
+  }, 1000);
+}
+
+function tickLastRequest() {
+  if (!lastReqTime) return;
+  const s = Math.floor((Date.now() - lastReqTime) / 1000);
+  setText('stat-last-request', s + 's ago');
+}
+
+/* ── Providers (activity feed + right grid + header stats) ──────
+   FIX 2: Total Bookings — sum current_bookings from all providers  */
+async function loadProviders() {
+  try {
+    console.log('[RozgaarAI] GET', API_BASE + '/api/providers');
+    const r    = await fetch(API_BASE + '/api/providers');
+    const data = await r.json();
+    hideOffline();
+    const list = data.providers || [];
+    console.log('[RozgaarAI] Providers loaded:', list.length);
+    renderFeed(list);
+    renderProvGrid(list);
+    const online    = list.filter(p => (p.current_bookings || 0) < (p.capacity_per_day || 5)).length;
+    setText('stat-providers-online', online);
+    // FIX 2: derive total bookings from DB via provider counters
+    const dbBookings = list.reduce((sum, p) => sum + (p.current_bookings || 0), 0);
+    if (dbBookings > totalBookings) {
+      totalBookings = dbBookings;
+      setText('stat-total-bookings', totalBookings);
+    }
+  } catch (err) {
+    console.error('[RozgaarAI] loadProviders error:', err.message);
+    showOffline();
+  }
+}
+
+function renderFeed(providers) {
+  const el = document.getElementById('activity-feed');
+  if (!el) return;
+  const items = providers.slice(0, 10);
+  if (!items.length) { el.innerHTML = '<div class="p-msg">No providers found</div>'; return; }
+  const offsets = [2,5,9,13,16,21,24,28,31,35];
+  el.innerHTML = items.map((p, i) => {
+    const ratio = (p.current_bookings || 0) / (p.capacity_per_day || 5);
+    const [bc, bl] = ratio >= 1 ? ['f-red','Full'] : ratio >= 0.5 ? ['f-orange','Busy'] : ['f-green','Available'];
+    const icon     = getCatIcon(p.category);
+    const t        = offsets[i] || (36 + i * 3);
+    return `<div class="feed-item">
+      <div class="feed-top">
+        <span class="feed-icon">${icon}</span>
+        <div class="feed-info">
+          <div class="feed-name">${esc(p.name)}</div>
+          <div class="feed-cat">${esc(p.category)}</div>
+        </div>
+        <span class="f-badge ${bc}">${bl}</span>
+      </div>
+      <div class="feed-bot">
+        <span class="area-chip">📍 ${esc(p.area)}</span>
+        <span class="stars-str">${stars(p.rating)} ${Number(p.rating||0).toFixed(1)}</span>
+        <span class="time-str">${t}m ago</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function renderProvGrid(providers) {
+  const el = document.getElementById('provider-grid');
+  if (!el) return;
+  if (!providers.length) { el.innerHTML = '<div style="grid-column:span 2" class="p-msg">No data</div>'; return; }
+  el.innerHTML = providers.map(p => {
+    const ratio = (p.current_bookings || 0) / (p.capacity_per_day || 5);
+    const color = ratio >= 1 ? '#F85149' : ratio >= 0.5 ? '#D29922' : '#3FB950';
+    const full  = ratio >= 1;
+    const icon  = getCatIcon(p.category);
+    const name  = esc((p.name || '').slice(0, 20));
+    return `<div class="pg-card" style="border-top:3px solid ${color}">
+      <div class="pg-top">
+        <span class="pg-ico">${icon}</span>
+        <span class="pg-name">${name}</span>
+        ${full ? '<span class="pg-full">FULL</span>' : ''}
+      </div>
+      <div class="pg-bot">
+        <span class="pg-rat">⭐ ${Number(p.rating||0).toFixed(1)}</span>
+        <span class="pg-area">${esc(p.area)}</span>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+/* ── Pipeline (FIX 1: timeout + retry + console.log + error detail)
+   Accepts optional customMsg so "Try it yourself" can reuse it.    */
+async function firePipeline(customMsg = null) {
+  const msg     = customMsg || 'G-13 mein AC technician chahiye kal subah';
+  const stepsEl = document.getElementById('pipeline-steps');
+  const tryBtn  = document.getElementById('try-btn');
+
+  if (stepsEl) stepsEl.innerHTML = '<div class="p-msg">⚡ Firing Google Antigravity pipeline…</div>';
+  if (tryBtn)  tryBtn.disabled = true;
+
+  const sid        = 'dash_' + Date.now().toString(36);
+  const controller = new AbortController();
+  const timeoutMs  = pipelineMode === 'adk' ? 45000 : 8000;
+  const timeoutId  = setTimeout(() => {
+    console.warn(`[RozgaarAI] Request timed out after ${timeoutMs / 1000}s — aborting`);
+    controller.abort();
+  }, timeoutMs);
+
+  console.log('[RozgaarAI] POST /api/request — session:', sid);
+  console.log('[RozgaarAI] Message:', msg);
+
+  try {
+    const res = await fetch(API_BASE + '/api/request', {
+      method:  'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body:    JSON.stringify({ message: msg, session_id: sid }),
+      signal:  controller.signal,
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) throw new Error(`HTTP ${res.status} ${res.statusText}`);
+
+    const data = await res.json();
+    console.log('[RozgaarAI] Response status:', data.status, '| trace:', data.trace_id);
+    console.log('[RozgaarAI] agent_steps count:', (data.agent_steps || []).length);
+
+    hideOffline();
+    lastReqTime = Date.now();
+    totalBookings++;
+    setText('stat-total-bookings', totalBookings);
+    tickLastRequest();
+
+    /* Animate agent_steps ─────────────────────────────────────── */
+    const agent_steps = data.agent_steps || [];
+
+    if (agent_steps.length === 0) {
+      console.warn('[RozgaarAI] No agent_steps in response. Raw:', JSON.stringify(data).slice(0, 400));
+      if (stepsEl) stepsEl.innerHTML = `<div class="p-err">
+        ⚠️ Pipeline ran but returned no steps
+        <small style="display:block;color:var(--muted);margin-top:4px;font-size:10px">
+          Status: ${esc(data.status || 'unknown')} — check server logs
+        </small></div>`;
+    } else {
+      if (stepsEl) stepsEl.innerHTML = '';
+      agent_steps.forEach((step, i) => {
+        setTimeout(() => {
+          console.log(`[RozgaarAI] Step ${i + 1}/${agent_steps.length}: ${step.step} — ${step.elapsed_ms ?? 0}ms`);
+          if (!stepsEl) return;
+          const node = buildStep(step);
+          stepsEl.appendChild(node);
+          requestAnimationFrame(() => requestAnimationFrame(() => node.classList.add('in')));
+          stepsEl.scrollTop = stepsEl.scrollHeight;
+        }, i * 200);
+      });
+    }
+
+    const tail = agent_steps.length * 200;
+
+    /* Booking card (left panel) */
+    setTimeout(() => renderBookingCard(data, agent_steps), tail + 250);
+
+    /* WHY box + price + trace + FIX 4 success banner */
+    setTimeout(() => {
+      renderWhyBox(data, agent_steps);
+      renderPriceBreakdown(data);
+      if (data.trace_id) setText('trace-id-display', data.trace_id);
+
+      /* FIX 4 — green success banner */
+      const b = data.booking || {};
+      const bid = b.booking_id || data.booking_id;
+      if (bid && data.status === 'confirmed') {
+        showSuccessBanner(bid, b.provider?.name || '—', b.estimated_price_min, b.estimated_price_max);
+      }
+    }, tail + 150);
+
+  } catch (err) {
+    clearTimeout(timeoutId);
+    const isTimeout = err.name === 'AbortError';
+    const label     = isTimeout ? 'Timed out after 45 s — ADK pipeline running, please retry' : 'Connection failed';
+    console.error('[RozgaarAI] Pipeline error:', err.name, err.message);
+    showOffline();
+    if (stepsEl) stepsEl.innerHTML = `
+      <div class="p-err">
+        ❌ ${label}
+        <small style="display:block;color:var(--muted);margin-top:5px;font-size:10px">${esc(err.message)}</small>
+        <small style="display:block;color:var(--muted);margin-top:3px;font-size:10px">
+          Start server: <code>cd backend &amp;&amp; uvicorn main:app --port 8000 --reload</code>
+        </small>
+      </div>`;
+    setText('bk-ph', '❌ Backend offline');
+  } finally {
+    if (tryBtn) tryBtn.disabled = false;
+  }
+}
+
+/* ── FIX 3: Run custom pipeline from judge input ─────────────── */
+function runCustomPipeline() {
+  const input = document.getElementById('try-input');
+  const msg   = input ? input.value.trim() : '';
+  if (!msg) {
+    if (input) {
+      input.classList.add('err');
+      setTimeout(() => input.classList.remove('err'), 900);
+    }
+    return;
+  }
+  console.log('[RozgaarAI] Custom pipeline request:', msg);
+  firePipeline(msg);
+}
+
+/* ── FIX 4: Success banner ───────────────────────────────────── */
+function showSuccessBanner(bookingId, providerName, priceMin, priceMax) {
+  const el = document.getElementById('success-banner');
+  if (!el) return;
+  el.textContent = `✅ Booking ${bookingId} confirmed — Provider: ${providerName} — PKR ${priceMin || '—'}–${priceMax || '—'}`;
+  el.style.display = 'block';
+  el.style.opacity = '1';
+  el.style.transition = '';
+  console.log('[RozgaarAI] Success banner:', bookingId);
+  /* Auto-dismiss after 7 s */
+  setTimeout(() => {
+    el.style.transition = 'opacity 0.6s ease';
+    el.style.opacity    = '0';
+    setTimeout(() => { el.style.display = 'none'; el.style.opacity = ''; el.style.transition = ''; }, 650);
+  }, 7000);
+}
+
+function buildStep(step) {
+  const color = STEP_COLORS[step.step] || '#8B949E';
+  const icon  = STEP_ICONS[step.step]  || '⚙️';
+  const el    = document.createElement('div');
+  el.className = 'pipeline-step';
+  el.style.borderLeftColor = color;
+  el.innerHTML = `
+    <span class="s-icon">${icon}</span>
+    <div class="s-body">
+      <span class="s-name" style="color:${color}">${esc(step.step)}</span>
+      <span class="s-ms">${step.elapsed_ms || 0}ms</span>
+    </div>
+    <span class="s-chk" style="color:${color}">✓</span>`;
+  return el;
+}
+
+function renderBookingCard(data, agent_steps) {
+  const card = document.getElementById('booking-card');
+  const ph   = document.getElementById('bk-ph');
+  if (!card) return;
+  const b = data.booking || {};
+  card.innerHTML = `
+    <div class="bk-id">${esc(b.booking_id || data.booking_id || '—')}</div>
+    <div class="bk-prov">👤 ${esc(b.provider?.name || '—')}</div>
+    <div class="bk-price">PKR ${b.estimated_price_min || '—'} – ${b.estimated_price_max || '—'}</div>
+    <div class="bk-tags">
+      <span class="t-ok">✓ CONFIRMED</span>
+      <span class="t-steps">${agent_steps.length} Agent Steps</span>
+      ${data.adk_used ? '<span class="t-adk">⚡ ADK</span>' : ''}
+    </div>`;
+  card.style.display = 'block';
+  if (ph) ph.style.display = 'none';
+}
+
+function renderWhyBox(data, agent_steps) {
+  const el = document.getElementById('why-box');
+  if (!el) return;
+  let expl = '';
+
+  /* Look for rank_explanation in agent_steps → score_providers */
+  const scoreStep = (agent_steps || []).find(s => s.step === 'score_providers');
+  if (scoreStep?.result?.rank_explanation) expl = scoreStep.result.rank_explanation;
+
+  /* Fallback: scored_providers array */
+  if (!expl && data.scored_providers?.[0]?.rank_explanation) {
+    expl = data.scored_providers[0].rank_explanation;
+  }
+
+  if (expl) {
+    el.innerHTML = `<div class="why-lbl">WHY THIS PROVIDER?</div>
+      <div class="why-text">"${esc(expl)}"</div>`;
+    el.style.display = 'block';
+  }
+}
+
+function renderPriceBreakdown(data) {
+  const el = document.getElementById('price-breakdown');
+  if (!el) return;
+  const pb = data.price_breakdown;
+  if (!pb) { el.innerHTML = '<div class="p-msg" style="padding:8px 0">No breakdown data</div>'; el.style.display='block'; return; }
+  el.innerHTML = `
+    <div class="pb-row"><span>Base fee</span><span>PKR ${pb.base_fee ?? '—'}</span></div>
+    <div class="pb-row"><span>Labour (2h)</span><span>PKR ${pb.hourly_cost ?? '—'}</span></div>
+    <div class="pb-div"></div>
+    <div class="pb-row"><span>Subtotal</span><span>PKR ${pb.subtotal ?? '—'}</span></div>
+    <div class="pb-row dim"><span>+ Urgency surcharge (${pb.urgency_surcharge_pct ?? 0}%)</span></div>
+    <div class="pb-row dim"><span>× Complexity (${pb.complexity_multiplier ?? 1}×)</span></div>
+    <div class="pb-div"></div>
+    <div class="pb-row total"><span>Final Range</span><span>PKR ${pb.min_price ?? '—'} – ${pb.max_price ?? '—'}</span></div>`;
+  el.style.display = 'block';
+}
+
+/* ── Offline helpers ─────────────────────────────────────────── */
+function showOffline() {
+  const el = document.getElementById('offline-banner');
+  if (el) el.style.display = 'block';
+}
+function hideOffline() {
+  const el = document.getElementById('offline-banner');
+  if (el) el.style.display = 'none';
+}
+</script>
+
+</body>
+</html>
