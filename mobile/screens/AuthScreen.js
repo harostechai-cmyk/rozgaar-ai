@@ -63,8 +63,9 @@ export default function AuthScreen({ role, onAuthSuccess, onBack }) {
       keyboardShouldPersistTaps="handled">
 
       <View style={[s.header, { backgroundColor: themeColor }]}>
-        <TouchableOpacity style={s.backBtn} onPress={onBack}>
-          <Text style={s.backText}>← Back to Role Selection</Text>
+        <TouchableOpacity style={s.backBtn} onPress={onBack} activeOpacity={0.7}>
+          <Text style={s.backArrow}>‹</Text>
+          <Text style={s.backText}>Role Selection</Text>
         </TouchableOpacity>
         <Text style={s.logo}>RozgaarAI</Text>
         <Text style={s.roleLabel}>
@@ -124,11 +125,14 @@ export default function AuthScreen({ role, onAuthSuccess, onBack }) {
 const s = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F5F5F5' },
   content:   { paddingBottom: 40 },
-  header:    { padding: 32, paddingTop: 56, alignItems: 'center', position: 'relative' },
-  backBtn:   { position: 'absolute', top: 50, left: 16, zIndex: 10 },
-  backText:  { color: 'rgba(255,255,255,0.8)', fontSize: 13, fontWeight: '600' },
-  logo:      { fontSize: 28, fontWeight: '800', color: '#fff', letterSpacing: 1 },
-  roleLabel: { fontSize: 14, color: 'rgba(255,255,255,0.8)', marginTop: 6 },
+  header:    { paddingTop: 52, paddingBottom: 28, paddingHorizontal: 20, backgroundColor: 'transparent' },
+  backBtn:   { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start',
+               marginBottom: 20, paddingVertical: 4, paddingHorizontal: 2 },
+  backArrow: { fontSize: 26, color: 'rgba(255,255,255,0.85)', lineHeight: 28, marginRight: 4 },
+  backText:  { color: 'rgba(255,255,255,0.85)', fontSize: 13, fontWeight: '600' },
+  logo:      { fontSize: 30, fontWeight: '800', color: '#fff', letterSpacing: 1,
+               textAlign: 'center', marginBottom: 6 },
+  roleLabel: { fontSize: 14, color: 'rgba(255,255,255,0.8)', textAlign: 'center' },
   tabs:      { flexDirection: 'row', backgroundColor: '#fff', borderBottomWidth: 1, borderBottomColor: '#eee' },
   tab:       { flex: 1, paddingVertical: 14, alignItems: 'center' },
   tabActive: { borderBottomWidth: 2 },
