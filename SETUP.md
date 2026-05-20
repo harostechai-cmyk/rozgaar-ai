@@ -28,7 +28,7 @@ This guide takes you from a fresh laptop to a fully running system in **~20 minu
 ## Step 1 — Clone the Repo
 
 ```bash
-git clone https://github.com/OsamaGanatra/rozgaar-ai.git
+git clone https://github.com/harostechai-cmyk/rozgaar-ai.git
 cd rozgaar-ai
 ```
 
