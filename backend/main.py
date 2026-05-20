@@ -78,6 +78,11 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class ResetPasswordRequest(BaseModel):
+    phone: str
+    new_password: str
+
+
 class ServiceRequest(BaseModel):
     message: str
     session_id: str
@@ -213,6 +218,28 @@ async def signup(body: SignupRequest):
             "role": body.role,
             "message": "Account created successfully"
         }
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/reset-password")
+async def reset_password(body: ResetPasswordRequest):
+    if len(body.new_password) < 6:
+        raise HTTPException(400, "Password must be at least 6 characters")
+    conn = get_db()
+    try:
+        user = conn.execute(
+            "SELECT id FROM users WHERE phone = ?", (body.phone,)
+        ).fetchone()
+        if not user:
+            raise HTTPException(404, "No account found with this phone number")
+        hashed_pw = bcrypt.hashpw(body.new_password.encode(), bcrypt.gensalt()).decode()
+        conn.execute(
+            "UPDATE users SET password = ? WHERE phone = ?",
+            (hashed_pw, body.phone)
+        )
+        conn.commit()
+        return {"status": "success", "message": "Password updated successfully"}
     finally:
         conn.close()
 
