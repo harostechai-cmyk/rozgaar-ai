@@ -791,12 +791,23 @@ async def provider_dashboard(provider_id: str):
     finally:
         conn.close()
 
+    p = dict(provider)
     return {
-        "provider":        dict(provider),
-        "bookings":        [dict(b) for b in bookings],
-        "total_bookings":  len(bookings),
-        "total_earnings":  round(total_earnings),
-        "notifications":   [dict(n) for n in notifications],
+        "provider":           p,
+        "bookings":           [dict(b) for b in bookings],
+        "notifications":      [dict(n) for n in notifications],
+        # top-level shortcuts for mobile dashboard
+        "name":               p.get("name"),
+        "category":           p.get("category"),
+        "area":               p.get("area"),
+        "rating":             p.get("rating", 0),
+        "current_bookings":   p.get("current_bookings", 0),
+        "capacity_per_day":   p.get("capacity_per_day", 0),
+        "is_available":       p.get("current_bookings", 0) < p.get("capacity_per_day", 1),
+        "total_bookings":     len(bookings),
+        "total_revenue_pkr":  round(total_earnings),
+        "specialization":     p.get("specialization_level"),
+        "verified":           bool(p.get("verified")),
     }
 
 

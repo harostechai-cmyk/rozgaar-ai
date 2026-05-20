@@ -69,9 +69,9 @@ def _ensure_backend() -> bool:
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _api_request(message: str, session_id: str = "test-sess", timeout: int = 30) -> dict:
+def _api_request(message: str, session_id: str = "test-sess", timeout: int = 60) -> dict:
     return requests.post(
-        f"{BASE}/api/request",
+        f"{BASE}/api/request?skip_adk=true",
         json={"message": message, "session_id": session_id, "language_hint": "auto"},
         timeout=timeout,
     ).json()

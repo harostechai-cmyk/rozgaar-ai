@@ -72,18 +72,28 @@ def parse_intent(raw_text: str, session_id: str) -> dict:
         language = "english"
 
     SERVICE_KEYWORDS: dict[str, list[str]] = {
-        "AC Technician":      ["ac", "air condition", "cooling", "gas refill", "ac wala", "aircon", "inverter ac"],
-        "Electrician":        ["electric", "bijli", "wiring", "fan", "switch", "ups", "socket", "electrician", "load"],
-        "Plumber":            ["plumb", "pipe", "tap", "pani", "leakage", "drainage", "tank", "nala", "toilet"],
-        "Carpenter":          ["carpenter", "wood", "furniture", "door", "cupboard", "badhhai", "almari", "wardrobe"],
-        "Home Painter":       ["paint", "painting", "rang", "painter", "wall", "colour"],
+        "AC Technician":      ["ac", "air condition", "cooling", "gas refill", "ac wala", "aircon",
+                               "inverter ac", "اے سی", "ائیر کنڈیشنر", "کولنگ"],
+        "Electrician":        ["electric", "bijli", "wiring", "fan", "switch", "ups", "socket",
+                               "electrician", "load", "الیکٹریشن", "بجلی", "وائرنگ", "الیکٹریک"],
+        "Plumber":            ["plumb", "pipe", "tap", "pani", "leakage", "drainage", "tank",
+                               "nala", "toilet", "پلمبر", "پائپ", "پانی", "ٹوٹی", "نالا"],
+        "Carpenter":          ["carpenter", "wood", "furniture", "door", "cupboard", "badhhai",
+                               "almari", "wardrobe", "بڑھئی", "لکڑی", "فرنیچر", "دروازہ"],
+        "Home Painter":       ["paint", "painting", "rang", "painter", "wall", "colour",
+                               "پینٹر", "رنگ", "پینٹنگ", "دیوار"],
         "Home Tutor":         ["tutor", "teacher", "ustaad", "math", "science", "english tutor",
-                               "o-level", "a-level", "matric", "parhao"],
+                               "o-level", "a-level", "matric", "parhao",
+                               "ٹیوٹر", "استاد", "پڑھانا", "پڑھائی", "ریاضی"],
         "Beautician (Home)":  ["beauty", "beautician", "facial", "waxing", "threading", "makeup",
-                               "mehndi", "bridal", "salon"],
-        "Driver (Part-time)": ["driver", "drive", "car", "airport", "school run", "chauffeur", "gaari"],
-        "House Cleaner":      ["clean", "safai", "sweep", "sofa wash", "carpet", "jhadu", "deep clean"],
-        "Pest Control":       ["pest", "cockroach", "termite", "rat", "mouse", "spray", "insect", "bug", "keera"],
+                               "mehndi", "bridal", "salon",
+                               "بیوٹیشن", "میک اپ", "مہندی", "فیشل"],
+        "Driver (Part-time)": ["driver", "drive", "car", "airport", "school run", "chauffeur",
+                               "gaari", "ڈرائیور", "گاڑی", "کار"],
+        "House Cleaner":      ["clean", "safai", "sweep", "sofa wash", "carpet", "jhadu",
+                               "deep clean", "صفائی", "جھاڑو", "کلینر", "صاف"],
+        "Pest Control":       ["pest", "cockroach", "termite", "rat", "mouse", "spray",
+                               "insect", "bug", "keera", "کیڑے", "چوہا", "تلچٹہ", "اسپرے"],
     }
 
     service_type = None
@@ -93,15 +103,22 @@ def parse_intent(raw_text: str, session_id: str) -> dict:
             break
 
     AREA_KEYWORDS: dict[str, list[str]] = {
-        "G-13":              ["g-13", "g13"],
-        "F-10":              ["f-10", "f10"],
-        "F-7":               ["f-7", "f7"],
-        "I-8":               ["i-8", "i8"],
-        "G-9":               ["g-9", "g9"],
-        "E-11":              ["e-11", "e11"],
-        "Bahria Phase 1":    ["bahria phase 1", "bahria 1"],
-        "Bahria Phase 4":    ["bahria phase 4", "bahria 4"],
-        "Rawalpindi Saddar": ["saddar", "rawalpindi saddar"],
+        "G-13":              ["g-13", "g13", "g 13"],
+        "G-11":              ["g-11", "g11", "g 11"],
+        "G-10":              ["g-10", "g10", "g 10"],
+        "G-9":               ["g-9",  "g9",  "g 9"],
+        "G-8":               ["g-8",  "g8",  "g 8"],
+        "F-10":              ["f-10", "f10", "f 10"],
+        "F-8":               ["f-8",  "f8",  "f 8"],
+        "F-7":               ["f-7",  "f7",  "f 7"],
+        "F-6":               ["f-6",  "f6",  "f 6"],
+        "I-8":               ["i-8",  "i8",  "i 8"],
+        "I-10":              ["i-10", "i10", "i 10"],
+        "E-11":              ["e-11", "e11", "e 11"],
+        "D-12":              ["d-12", "d12", "d 12"],
+        "Bahria Phase 1":    ["bahria phase 1", "bahria 1", "bp1"],
+        "Bahria Phase 4":    ["bahria phase 4", "bahria 4", "bp4"],
+        "Rawalpindi Saddar": ["saddar", "rawalpindi saddar", "rawalpindi"],
         "Chaklala":          ["chaklala"],
     }
 
@@ -123,10 +140,11 @@ def parse_intent(raw_text: str, session_id: str) -> dict:
             time_slot = slot
             break
 
-    is_tomorrow     = any(w in text_lower for w in ["kal", "tomorrow"])
-    is_urgent       = any(w in text_lower for w in ["abhi", "now", "urgent", "jaldi", "foran"])
+    is_tomorrow     = any(w in text_lower for w in ["kal", "tomorrow", "کل"])
+    is_urgent       = any(w in text_lower for w in ["abhi", "now", "urgent", "jaldi", "foran", "ابھی", "جلدی", "فوری"])
     budget_sensitive = any(w in text_lower for w in
-                           ["budget", "sasta", "cheap", "affordable", "zyada nahi", "kam paise"])
+                           ["budget", "sasta", "cheap", "affordable", "zyada nahi", "kam paise",
+                            "سستا", "بجٹ", "کم قیمت"])
 
     confidence = 1.0
     if service_type is None:
