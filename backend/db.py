@@ -115,6 +115,16 @@ CREATE TABLE IF NOT EXISTS calendar_events (
     status       TEXT DEFAULT 'scheduled',
     created_at   TEXT DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS users (
+    id           TEXT PRIMARY KEY,
+    name         TEXT NOT NULL,
+    phone        TEXT UNIQUE NOT NULL,
+    email        TEXT,
+    role         TEXT DEFAULT 'user',
+    password     TEXT NOT NULL,
+    created_at   TEXT DEFAULT (datetime('now'))
+);
 """
 
 # ---------------------------------------------------------------------------
@@ -233,6 +243,10 @@ def generate_dispute_id() -> str:
 
 def generate_calendar_id() -> str:
     return f"cal_{uuid.uuid4().hex[:10]}"
+
+
+def generate_user_id() -> str:
+    return f"usr_{uuid.uuid4().hex[:10]}"
 
 
 if __name__ == "__main__":

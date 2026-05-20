@@ -4,6 +4,7 @@ import os
 import json
 import uuid
 import concurrent.futures
+import bcrypt
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -16,6 +17,8 @@ except Exception:
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from db import get_db, init_db
@@ -41,6 +44,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Serve docs folder as static files
+docs_path = os.path.join(os.path.dirname(__file__), "../docs")
+if os.path.exists(docs_path):
+    app.mount("/static", StaticFiles(directory=docs_path), name="static")
+
+@app.get("/dashboard")
+async def dashboard():
+    return FileResponse(os.path.join(
+        os.path.dirname(__file__), "../docs/index.html"
+    ))
+
 
 @app.on_event("startup")
 async def startup():
@@ -50,6 +64,19 @@ async def startup():
 # ---------------------------------------------------------------------------
 # Models
 # ---------------------------------------------------------------------------
+
+class SignupRequest(BaseModel):
+    name: str
+    phone: str
+    password: str
+    email: str = ""
+    role: str = "user"
+
+
+class LoginRequest(BaseModel):
+    phone: str
+    password: str
+
 
 class ServiceRequest(BaseModel):
     message: str
@@ -157,17 +184,79 @@ async def get_calendar_event(booking_id: str):
 
 
 # ---------------------------------------------------------------------------
+# Auth endpoints
+# ---------------------------------------------------------------------------
+
+@app.post("/api/auth/signup")
+async def signup(body: SignupRequest):
+    from db import generate_user_id
+    conn = get_db()
+    try:
+        existing = conn.execute(
+            "SELECT id FROM users WHERE phone = ?",
+            (body.phone,)
+        ).fetchone()
+        if existing:
+            raise HTTPException(400, "Phone number already registered")
+        user_id = generate_user_id()
+        hashed_pw = bcrypt.hashpw(body.password.encode(), bcrypt.gensalt()).decode()
+        conn.execute(
+            """INSERT INTO users (id, name, phone, email, role, password)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (user_id, body.name, body.phone, body.email, body.role, hashed_pw)
+        )
+        conn.commit()
+        return {
+            "status": "success",
+            "user_id": user_id,
+            "name": body.name,
+            "role": body.role,
+            "message": "Account created successfully"
+        }
+    finally:
+        conn.close()
+
+
+@app.post("/api/auth/login")
+async def login(body: LoginRequest):
+    conn = get_db()
+    try:
+        user = conn.execute(
+            "SELECT * FROM users WHERE phone = ?",
+            (body.phone,)
+        ).fetchone()
+    finally:
+        conn.close()
+    if not user:
+        raise HTTPException(401, "Invalid phone or password")
+    stored_pw = user["password"]
+    try:
+        valid = bcrypt.checkpw(body.password.encode(), stored_pw.encode())
+    except Exception:
+        valid = False
+    if not valid:
+        raise HTTPException(401, "Invalid phone or password")
+    return {
+        "status": "success",
+        "user_id": user["id"],
+        "name": user["name"],
+        "role": user["role"],
+        "message": "Login successful"
+    }
+
+
+# ---------------------------------------------------------------------------
 # POST /api/request — full agentic pipeline
 # ---------------------------------------------------------------------------
 
 @app.post("/api/request")
-async def service_request(body: ServiceRequest):
+async def service_request(body: ServiceRequest, skip_adk: bool = False):
     # ── ADK pipeline (Google Antigravity) — try first ────────────────────
-    if ADK_AVAILABLE:
+    if ADK_AVAILABLE and not skip_adk:
         try:
             with concurrent.futures.ThreadPoolExecutor() as executor:
                 future     = executor.submit(run_pipeline_sync, body.session_id, body.message)
-                adk_result = future.result(timeout=30)
+                adk_result = future.result(timeout=120)
             if adk_result.get("adk_used") and adk_result.get("status") == "completed":
                 adk_result["fallback_used"] = False
                 adk_result["source"] = "google_adk"
@@ -507,6 +596,117 @@ async def service_request(body: ServiceRequest):
 
 
 # ---------------------------------------------------------------------------
+# GET /api/stats — Dashboard analytics
+# ---------------------------------------------------------------------------
+
+@app.get("/api/stats")
+async def get_stats():
+    conn = get_db()
+    try:
+        total = conn.execute("SELECT COUNT(*) as cnt FROM bookings").fetchone()["cnt"]
+        confirmed = conn.execute(
+            "SELECT COUNT(*) as cnt FROM bookings WHERE status='confirmed'"
+        ).fetchone()["cnt"]
+
+        avg_row = conn.execute(
+            "SELECT AVG((estimated_price_min + estimated_price_max) / 2.0) as avg FROM bookings WHERE status='confirmed'"
+        ).fetchone()
+        avg_price = round(avg_row["avg"] or 0)
+
+        total_revenue = conn.execute(
+            "SELECT SUM((estimated_price_min + estimated_price_max) / 2.0) as total FROM bookings WHERE status='confirmed'"
+        ).fetchone()["total"] or 0
+
+        by_service = conn.execute(
+            "SELECT service_type, COUNT(*) as cnt FROM bookings GROUP BY service_type ORDER BY cnt DESC"
+        ).fetchall()
+
+        recent = conn.execute(
+            """SELECT b.id, b.service_type, b.complexity, b.status,
+                      b.estimated_price_min, b.estimated_price_max,
+                      b.scheduled_at, b.created_at, b.user_location,
+                      p.name as provider_name, p.rating as provider_rating, p.area as provider_area
+               FROM bookings b
+               LEFT JOIN providers p ON b.provider_id = p.provider_id
+               ORDER BY b.created_at DESC LIMIT 15"""
+        ).fetchall()
+
+        top_providers = conn.execute(
+            """SELECT name, category, rating, current_bookings, capacity_per_day,
+                      area, specialization_level, verified
+               FROM providers ORDER BY current_bookings DESC, rating DESC LIMIT 10"""
+        ).fetchall()
+
+        available = conn.execute(
+            "SELECT COUNT(*) as cnt FROM providers WHERE current_bookings < capacity_per_day"
+        ).fetchone()["cnt"]
+
+        total_providers = conn.execute("SELECT COUNT(*) as cnt FROM providers").fetchone()["cnt"]
+
+        avg_rating = conn.execute(
+            "SELECT AVG(rating) as avg FROM providers"
+        ).fetchone()["avg"] or 0
+
+        # Bookings per area
+        by_area = conn.execute(
+            "SELECT user_location, COUNT(*) as cnt FROM bookings GROUP BY user_location ORDER BY cnt DESC LIMIT 10"
+        ).fetchall()
+
+        # Complexity distribution
+        by_complexity = conn.execute(
+            "SELECT complexity, COUNT(*) as cnt FROM bookings GROUP BY complexity"
+        ).fetchall()
+
+        # Recent agent traces
+        traces = conn.execute(
+            "SELECT id, session_id, latency_ms, created_at FROM agent_traces ORDER BY created_at DESC LIMIT 5"
+        ).fetchall()
+
+    finally:
+        conn.close()
+
+    return {
+        "total_bookings":     total,
+        "confirmed_bookings": confirmed,
+        "success_rate":       round((confirmed / max(total, 1)) * 100, 1),
+        "avg_price_pkr":      avg_price,
+        "total_revenue_pkr":  round(total_revenue),
+        "by_service":         [dict(r) for r in by_service],
+        "recent_bookings":    [dict(r) for r in recent],
+        "top_providers":      [dict(r) for r in top_providers],
+        "providers_available": available,
+        "total_providers":    total_providers,
+        "avg_provider_rating": round(avg_rating, 2),
+        "by_area":            [dict(r) for r in by_area],
+        "by_complexity":      [dict(r) for r in by_complexity],
+        "recent_traces":      [dict(r) for r in traces],
+    }
+
+
+# ---------------------------------------------------------------------------
+# GET /api/bookings — Recent bookings list
+# ---------------------------------------------------------------------------
+
+@app.get("/api/bookings")
+async def list_bookings(limit: int = Query(20)):
+    conn = get_db()
+    try:
+        rows = conn.execute(
+            """SELECT b.id, b.service_type, b.complexity, b.status,
+                      b.estimated_price_min, b.estimated_price_max,
+                      b.scheduled_at, b.created_at, b.user_location,
+                      p.name as provider_name, p.area as provider_area
+               FROM bookings b
+               LEFT JOIN providers p ON b.provider_id = p.provider_id
+               ORDER BY b.created_at DESC LIMIT ?""",
+            (limit,)
+        ).fetchall()
+    finally:
+        conn.close()
+    return {"bookings": [dict(r) for r in rows], "total": len(rows)}
+
+
+# ---------------------------------------------------------------------------
 # POST /api/disputes
 # ---------------------------------------------------------------------------
 
@@ -555,6 +755,48 @@ async def submit_feedback(body: FeedbackRequest):
         "status":     "recorded",
         "new_rating": new_rating if row else body.rating,
         "message":    f"Thank you! Provider rating updated to {new_rating}/5",
+    }
+
+
+# ---------------------------------------------------------------------------
+# GET /api/provider/{provider_id}/dashboard
+# ---------------------------------------------------------------------------
+
+@app.get("/api/provider/{provider_id}/dashboard")
+async def provider_dashboard(provider_id: str):
+    conn = get_db()
+    try:
+        provider = conn.execute(
+            "SELECT * FROM providers WHERE provider_id = ?", (provider_id,)
+        ).fetchone()
+        if not provider:
+            raise HTTPException(404, "Provider not found")
+
+        bookings = conn.execute(
+            "SELECT * FROM bookings WHERE provider_id = ? ORDER BY created_at DESC LIMIT 10",
+            (provider_id,)
+        ).fetchall()
+
+        total_earnings = sum(
+            (b["estimated_price_min"] + b["estimated_price_max"]) / 2
+            for b in bookings
+        )
+
+        notifications = conn.execute(
+            "SELECT * FROM notifications WHERE booking_id IN "
+            "(SELECT id FROM bookings WHERE provider_id = ?) "
+            "ORDER BY created_at DESC LIMIT 10",
+            (provider_id,)
+        ).fetchall()
+    finally:
+        conn.close()
+
+    return {
+        "provider":        dict(provider),
+        "bookings":        [dict(b) for b in bookings],
+        "total_bookings":  len(bookings),
+        "total_earnings":  round(total_earnings),
+        "notifications":   [dict(n) for n in notifications],
     }
 
 

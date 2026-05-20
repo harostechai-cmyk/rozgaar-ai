@@ -28,7 +28,7 @@ export default function HomeScreen({ navigation }) {
     setConfidenceInfo(null);
 
     try {
-      const res = await fetch(`${API_BASE}/api/request`, {
+      const res = await fetch(`${API_BASE}/api/request?skip_adk=true`, {
         method:  'POST',
         headers: { 'Content-Type': 'application/json' },
         body:    JSON.stringify({ message: msg, session_id: SESSION_ID, language_hint: 'auto' }),

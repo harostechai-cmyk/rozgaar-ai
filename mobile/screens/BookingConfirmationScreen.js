@@ -62,11 +62,12 @@ export default function BookingConfirmationScreen({ route, navigation }) {
     };
   }, []);
 
-  const dateStr = booking.scheduled_at
+  const dateStr     = booking.scheduled_at
     ? booking.scheduled_at.replace('T', ' ').slice(0, 16)
     : '—';
-
-  const isVerified = !!(topProvider.verified);
+  const isVerified  = !!(topProvider.verified);
+  const adkUsed     = !!(result.adk_used || result.source === 'google_adk');
+  const reasoning   = result.gemini_reasoning || result.reasoning || topProvider.rank_explanation || null;
 
   return (
     <ScrollView style={s.container} contentContainerStyle={s.content}>
@@ -75,8 +76,8 @@ export default function BookingConfirmationScreen({ route, navigation }) {
       {!confirmed ? (
         <Animated.View style={[s.bannerPending, { transform: [{ scale: pulseAnim }] }]}>
           <Text style={s.bannerIcon}>⏳</Text>
-          <Text style={s.bannerTextPending}>No Active Booking</Text>
-          <Text style={s.bannerSubPending}>Confirming your booking…</Text>
+          <Text style={s.bannerTextPending}>Confirming Booking…</Text>
+          <Text style={s.bannerSubPending}>AI pipeline processing your request</Text>
         </Animated.View>
       ) : (
         <Animated.View style={[s.banner, { transform: [{ scale: confirmAnim }] }]}>
@@ -128,6 +129,18 @@ export default function BookingConfirmationScreen({ route, navigation }) {
           <Text style={s.breakdownText}>{price.breakdown_text}</Text>
         ) : null}
       </Card>
+
+      {/* Gemini AI Reasoning */}
+      {reasoning ? (
+        <Card title={adkUsed ? '🤖 GEMINI REASONING  (Google Antigravity)' : '🤖 AI REASONING'}>
+          <Text style={s.reasonText}>{reasoning}</Text>
+          {adkUsed && (
+            <View style={s.adkBadge}>
+              <Text style={s.adkBadgeText}>⚡ Powered by Google ADK · gemini-2.5-flash</Text>
+            </View>
+          )}
+        </Card>
+      ) : null}
 
       {/* Scored providers */}
       {!!(result.scored_providers?.length > 0) && (
@@ -255,6 +268,19 @@ const s = StyleSheet.create({
 
   priceRange:    { fontSize: 28, fontWeight: 'bold', color: '#1B5E20', marginBottom: 10 },
   breakdownText: { fontSize: 12, color: '#666', fontStyle: 'italic', marginTop: 8, lineHeight: 18 },
+
+  reasonText: { fontSize: 14, color: '#2E3A2E', lineHeight: 22, fontStyle: 'italic' },
+  adkBadge: {
+    marginTop: 12,
+    backgroundColor: '#E8F5E9',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderWidth: 1,
+    borderColor: '#4CAF50',
+    alignSelf: 'flex-start',
+  },
+  adkBadgeText: { fontSize: 10, color: '#1B5E20', fontWeight: '800', letterSpacing: 0.4 },
 
   provRow:    { flexDirection: 'row', alignItems: 'center', paddingVertical: 7, borderBottomWidth: 1, borderBottomColor: '#F5F5F5' },
   provRowTop: { backgroundColor: '#F1F8E9', borderRadius: 8, paddingHorizontal: 8 },

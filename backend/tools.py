@@ -10,19 +10,16 @@ _gemini = None
 def get_gemini():
     global _gemini
     if _gemini is None:
-        key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-        if key:
-            _gemini = genai_client.Client(api_key=key)
-        else:
-            # Vertex AI + ADC (no API key needed)
-            try:
-                _gemini = genai_client.Client(
-                    vertexai=True,
-                    project=os.getenv("GOOGLE_CLOUD_PROJECT", "rozgaar-ai-2026-496706"),
-                    location=os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
-                )
-            except Exception:
-                pass
+        # Primary: Vertex AI via Application Default Credentials (gcloud auth)
+        # No API key needed — uses: gcloud auth application-default login
+        try:
+            _gemini = genai_client.Client(
+                vertexai=True,
+                project=os.getenv("GOOGLE_CLOUD_PROJECT", "rozgaar-ai-2026-496706"),
+                location=os.getenv("GOOGLE_CLOUD_LOCATION", "global"),
+            )
+        except Exception:
+            pass
     return _gemini
 
 from db import (

@@ -46,8 +46,7 @@ def export_traces():
     }
 
     out_path = os.path.join(
-        os.path.dirname(__file__), "..", "..",
-        "rozgaar-ai", "submission", "agent_traces.json",
+        os.path.dirname(__file__), "..", "submission", "agent_traces.json",
     )
     out_path = os.path.normpath(out_path)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)

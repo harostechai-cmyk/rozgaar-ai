@@ -7,15 +7,20 @@ const ICONS = {
   find_providers:        '📍',
   radius_expanded:       '🔭',
   score_providers:       '⭐',
+  generate_reasoning:    '🤖',
   calculate_price:       '💰',
   check_slot_conflict:   '🗓️',
   slot_fallback:         '🔄',
   slot_negotiation:      '🤝',
   create_booking:        '✅',
+  create_calendar_event: '📅',
   agent_evaluation:      '🧠',
   simulate_notification: '📱',
   provider_alert:        '📣',
   reminder_scheduled:    '⏰',
+  budget_adaptation:     '💡',
+  confidence_check:      '🎯',
+  provider_swap:         '🔀',
 };
 
 const STEP_COLORS = {
@@ -24,15 +29,20 @@ const STEP_COLORS = {
   find_providers:        '#E65100',
   radius_expanded:       '#BF360C',
   score_providers:       '#2E7D32',
+  generate_reasoning:    '#1B5E20',
   calculate_price:       '#00695C',
   check_slot_conflict:   '#B71C1C',
   slot_fallback:         '#4E342E',
   slot_negotiation:      '#E65100',
   create_booking:        '#1B5E20',
+  create_calendar_event: '#0277BD',
   agent_evaluation:      '#4A148C',
   simulate_notification: '#283593',
   provider_alert:        '#01579B',
   reminder_scheduled:    '#006064',
+  budget_adaptation:     '#F57F17',
+  confidence_check:      '#1565C0',
+  provider_swap:         '#E65100',
 };
 
 const SCORING_FACTORS = [
@@ -98,6 +108,19 @@ export default function AgentTraceScreen({ route }) {
             {Object.entries(step.result || {}).map(([k, v]) => (
               <ResultRow key={k} label={k} value={v} />
             ))}
+
+            {/* Gemini reasoning box */}
+            {step.step === 'generate_reasoning' && step.result?.reasoning ? (
+              <View style={s.geminiBox}>
+                <Text style={s.geminiTitle}>🤖 GEMINI 2.5 FLASH  ·  Google Antigravity</Text>
+                <Text style={s.geminiText}>{step.result.reasoning}</Text>
+                {step.result.fallback_used === false && (
+                  <View style={s.geminiLive}>
+                    <Text style={s.geminiLiveText}>✓ Live ADK inference  ·  adk_used: true</Text>
+                  </View>
+                )}
+              </View>
+            ) : null}
 
             {/* WHY THIS PROVIDER box */}
             {step.step === 'score_providers' && step.result?.rank_explanation ? (
@@ -235,4 +258,36 @@ const s = StyleSheet.create({
   emptyBox: { alignItems: 'center', marginTop: 60 },
   emptyIcon: { fontSize: 40, marginBottom: 12 },
   empty:     { color: '#bbb', fontSize: 14 },
+
+  geminiBox: {
+    backgroundColor: '#E8F5E9',
+    borderRadius: 12,
+    padding: 14,
+    marginTop: 10,
+    borderWidth: 1.5,
+    borderColor: '#1B5E20',
+  },
+  geminiTitle: {
+    fontSize: 10,
+    fontWeight: '900',
+    color: '#1B5E20',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    marginBottom: 8,
+  },
+  geminiText: {
+    fontSize: 13,
+    color: '#2E3A2E',
+    lineHeight: 20,
+    fontStyle: 'italic',
+  },
+  geminiLive: {
+    marginTop: 10,
+    backgroundColor: '#1B5E20',
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    alignSelf: 'flex-start',
+  },
+  geminiLiveText: { fontSize: 10, color: '#C8E6C9', fontWeight: '800', letterSpacing: 0.3 },
 });

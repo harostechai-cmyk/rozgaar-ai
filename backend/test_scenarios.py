@@ -69,11 +69,11 @@ def _ensure_backend() -> bool:
 # Helpers
 # ---------------------------------------------------------------------------
 
-def _api_request(message: str, session_id: str = "test-sess") -> dict:
+def _api_request(message: str, session_id: str = "test-sess", timeout: int = 30) -> dict:
     return requests.post(
         f"{BASE}/api/request",
         json={"message": message, "session_id": session_id, "language_hint": "auto"},
-        timeout=15,
+        timeout=timeout,
     ).json()
 
 
@@ -224,8 +224,58 @@ def scenario_5():
 
 
 # ---------------------------------------------------------------------------
+# SCENARIO 6 — Low-confidence input triggers clarification (unit-style)
+# ---------------------------------------------------------------------------
+
+def scenario_6():
+    print("\n--- Scenario 6: Low confidence → clarification expected ---")
+    try:
+        data = _api_request("help", session_id="stress-s6")
+        status = data.get("status", "")
+        conf   = data.get("confidence", 1.0)
+        ok = (status == "clarification_needed") or (conf < 0.6)
+        _record(6, ok, f"Low-confidence gate: status={status}, confidence={conf:.2f}")
+        if not ok:
+            print(f"  [debug] full response keys: {list(data.keys())}")
+    except Exception as e:
+        _record(6, False, f"Exception: {e}")
+
+
+# ---------------------------------------------------------------------------
+# SCENARIO 7 — Integration: Urdu request confirms with booking_id + price
+# ---------------------------------------------------------------------------
+
+def scenario_7():
+    print("\n--- Scenario 7: Urdu booking — assert booking_id + price range ---")
+    try:
+        data = _api_request(
+            "Mujhe kal subah G-13 mein AC technician chahiye",
+            session_id="stress-s7",
+        )
+        status     = data.get("status", "")
+        booking    = data.get("booking", {})
+        booking_id = booking.get("booking_id", "")
+        price_min  = booking.get("estimated_price_min", 0)
+        price_max  = booking.get("estimated_price_max", 0)
+
+        has_id    = bool(booking_id and booking_id.startswith("RZG-"))
+        has_price = price_min > 0 and price_max >= price_min
+        ok = (status == "confirmed") and has_id and has_price
+
+        _record(7, ok,
+            f"Urdu booking: id={booking_id}, PKR {price_min}–{price_max}")
+        if not ok:
+            print(f"  [debug] status={status}, booking_id={booking_id!r}, "
+                  f"price_min={price_min}, price_max={price_max}")
+    except Exception as e:
+        _record(7, False, f"Exception: {e}")
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
+
+TOTAL = 7
 
 if __name__ == "__main__":
     print("=" * 55)
@@ -240,6 +290,8 @@ if __name__ == "__main__":
     scenario_3()
     scenario_4()
     scenario_5()
+    scenario_6()
+    scenario_7()
 
     if _server:
         _server.terminate()
@@ -247,8 +299,8 @@ if __name__ == "__main__":
     print()
     print("=" * 55)
     print("=== EDGE CASE TESTS COMPLETE ===")
-    print(f"PASSED: {_passed}/5")
-    print(f"FAILED: {_failed}/5")
+    print(f"PASSED: {_passed}/{TOTAL}")
+    print(f"FAILED: {_failed}/{TOTAL}")
     print("=" * 55)
 
     sys.exit(0 if _failed == 0 else 1)

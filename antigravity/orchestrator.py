@@ -3,14 +3,20 @@ import os
 import asyncio
 import json
 import time
+from pathlib import Path
+from dotenv import load_dotenv
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "../backend"))
 sys.path.insert(0, os.path.dirname(__file__))
 
+# Load .env from project root before any ADK/genai imports
+load_dotenv(Path(__file__).parent.parent / ".env")
+
 # Vertex AI + ADC — no API key needed, uses gcloud credentials
+# These must be set before google.adk / google.genai are imported
 os.environ["GOOGLE_GENAI_USE_VERTEXAI"] = "1"
-os.environ["GOOGLE_CLOUD_PROJECT"]       = "rozgaar-ai-2026-496706"
-os.environ["GOOGLE_CLOUD_LOCATION"]      = "global"
+os.environ["GOOGLE_CLOUD_PROJECT"]       = os.getenv("GOOGLE_CLOUD_PROJECT", "rozgaar-ai-2026-496706")
+os.environ["GOOGLE_CLOUD_LOCATION"]      = os.getenv("GOOGLE_CLOUD_LOCATION", "global")
 
 from google.adk import Runner
 from google.adk.sessions import InMemorySessionService
