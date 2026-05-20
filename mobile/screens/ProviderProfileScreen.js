@@ -19,7 +19,7 @@ export default function ProviderProfileScreen({ user, onLogout }) {
         const all  = json.providers || [];
         const me   = all.find(p =>
           providerName && p.name.toLowerCase().includes(providerName.toLowerCase())
-        ) || all[0];
+        );
         setProvider(me || null);
       } catch (e) {
         console.log('ProviderProfile error:', e);
@@ -47,8 +47,8 @@ export default function ProviderProfileScreen({ user, onLogout }) {
           <View style={s.avatar}>
             <Text style={s.avatarLetter}>{firstLetter}</Text>
           </View>
-          <Text style={s.name}>{provider?.name || providerName || 'Provider'}</Text>
-          <Text style={s.category}>{provider?.category || '—'}</Text>
+          <Text style={s.name}>{providerName || provider?.name || 'Provider'}</Text>
+          <Text style={s.category}>{provider?.category || 'New Provider'}</Text>
           {provider?.verified ? (
             <View style={s.verifiedBadge}>
               <Text style={s.verifiedText}>✓ Verified Provider</Text>

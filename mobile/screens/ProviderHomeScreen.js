@@ -7,9 +7,10 @@ import { useFocusEffect } from '@react-navigation/native';
 import { API_BASE } from '../constants';
 
 export default function ProviderHomeScreen({ user }) {
-  const [data,       setData]       = useState(null);
-  const [loading,    setLoading]    = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
+  const [data,        setData]        = useState(null);
+  const [isNew,       setIsNew]       = useState(false);
+  const [loading,     setLoading]     = useState(true);
+  const [refreshing,  setRefreshing]  = useState(false);
   const providerName = user?.name || '';
 
   const load = async () => {
@@ -19,9 +20,14 @@ export default function ProviderHomeScreen({ user }) {
       const all  = json.providers || [];
       const me   = all.find(p =>
         providerName && p.name.toLowerCase().includes(providerName.toLowerCase())
-      ) || all[0];
-      if (!me) { setData(null); return; }
-      const dashRes  = await fetch(`${API_BASE}/api/provider/${me.provider_id}/dashboard`);
+      );
+      if (!me) {
+        setIsNew(true);
+        setData(null);
+        return;
+      }
+      setIsNew(false);
+      const dashRes = await fetch(`${API_BASE}/api/provider/${me.provider_id}/dashboard`);
       setData(await dashRes.json());
     } catch (e) {
       console.log('ProviderHome error:', e);
@@ -39,9 +45,60 @@ export default function ProviderHomeScreen({ user }) {
     </View>
   );
 
-  if (!data) return (
-    <View style={s.center}><Text style={s.emptyText}>No provider data.</Text></View>
-  );
+  if (isNew) {
+    const initials = providerName
+      .split(' ')
+      .map(w => w[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || 'P';
+    return (
+      <SafeAreaView style={s.safe}>
+        <ScrollView contentContainerStyle={s.content}>
+          <View style={s.heroCard}>
+            <View style={s.heroTop}>
+              <View style={s.heroAvatar}>
+                <Text style={s.heroAvatarText}>{initials}</Text>
+              </View>
+              <View style={{ flex: 1, marginLeft: 14 }}>
+                <Text style={s.heroName}>{providerName}</Text>
+                <Text style={s.heroSub}>New Provider Account</Text>
+                <Text style={s.heroArea}>📱 {user?.phone || '—'}</Text>
+              </View>
+              <View style={[s.statusBadge, { backgroundColor: '#E8F5E920', borderColor: '#4CAF50' }]}>
+                <Text style={[s.statusText, { color: '#4CAF50' }]}>● Active</Text>
+              </View>
+            </View>
+            <View style={s.statsRow}>
+              {[['0', 'Bookings'], ['PKR 0', 'Earned'], ['—', 'On-time'], ['0/3', 'Today']].map(([n, l]) => (
+                <View key={l} style={s.statCard}>
+                  <Text style={s.statNum}>{n}</Text>
+                  <Text style={s.statLbl}>{l}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+
+          <View style={s.welcomeCard}>
+            <Text style={s.welcomeIcon}>🎉</Text>
+            <Text style={s.welcomeTitle}>Welcome to RozgaarAI!</Text>
+            <Text style={s.welcomeSub}>
+              Your provider profile is active. Once customers book your services through the AI pipeline,
+              your bookings and earnings will appear here.
+            </Text>
+          </View>
+
+          <View style={s.tipCard}>
+            <Text style={s.tipTitle}>How it works</Text>
+            <Text style={s.tipItem}>📍  Customers search for your service type in your area</Text>
+            <Text style={s.tipItem}>🤖  Gemini AI ranks providers by distance, rating & availability</Text>
+            <Text style={s.tipItem}>📲  You receive a notification when booked</Text>
+            <Text style={s.tipItem}>⭐  Customers rate you after the job is done</Text>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   const { provider: p, bookings, total_bookings, total_earnings, notifications } = data;
   const isFull    = p.current_bookings >= p.capacity_per_day;
@@ -53,7 +110,6 @@ export default function ProviderHomeScreen({ user }) {
         refreshControl={<RefreshControl refreshing={refreshing}
           onRefresh={() => { setRefreshing(true); load(); }} colors={['#263238']} />}>
 
-        {/* Provider hero card */}
         <View style={s.heroCard}>
           <View style={s.heroTop}>
             <View style={s.heroAvatar}>
@@ -98,7 +154,6 @@ export default function ProviderHomeScreen({ user }) {
           </View>
         </View>
 
-        {/* Recent bookings */}
         <Text style={s.sectionTitle}>Recent Bookings</Text>
         {bookings.length === 0
           ? <Text style={s.emptyText}>No recent bookings</Text>
@@ -119,7 +174,6 @@ export default function ProviderHomeScreen({ user }) {
           ))
         }
 
-        {/* Notifications */}
         {notifications.slice(0, 3).length > 0 && (
           <>
             <Text style={s.sectionTitle}>Recent Notifications</Text>
@@ -131,7 +185,6 @@ export default function ProviderHomeScreen({ user }) {
             ))}
           </>
         )}
-
       </ScrollView>
     </SafeAreaView>
   );
@@ -148,7 +201,7 @@ const s = StyleSheet.create({
   heroTop:      { flexDirection: 'row', alignItems: 'center', marginBottom: 20 },
   heroAvatar:   { width: 54, height: 54, borderRadius: 27, backgroundColor: '#455A64',
                   justifyContent: 'center', alignItems: 'center' },
-  heroAvatarText:{ fontSize: 24, fontWeight: '900', color: '#fff' },
+  heroAvatarText:{ fontSize: 22, fontWeight: '900', color: '#fff' },
   heroName:     { fontSize: 17, fontWeight: '800', color: '#fff' },
   heroSub:      { fontSize: 12, color: '#90A4AE', marginTop: 2 },
   heroArea:     { fontSize: 12, color: '#78909C', marginTop: 2 },
@@ -157,12 +210,23 @@ const s = StyleSheet.create({
 
   statsRow:     { flexDirection: 'row', gap: 8, marginBottom: 16 },
   statCard:     { flex: 1, backgroundColor: 'rgba(255,255,255,0.1)', borderRadius: 12, padding: 10, alignItems: 'center' },
-  statNum:      { fontSize: 15, fontWeight: '900', color: '#fff', marginBottom: 2 },
+  statNum:      { fontSize: 14, fontWeight: '900', color: '#fff', marginBottom: 2 },
   statLbl:      { fontSize: 9, color: '#90A4AE', fontWeight: '600', textTransform: 'uppercase' },
 
   ratingRow:    { flexDirection: 'row', alignItems: 'center', gap: 8 },
   ratingStars:  { fontSize: 16, color: '#FFD740', letterSpacing: 2 },
   ratingVal:    { fontSize: 12, color: '#90A4AE' },
+
+  welcomeCard:  { backgroundColor: '#fff', borderRadius: 16, padding: 24, marginBottom: 16,
+                  alignItems: 'center', elevation: 3 },
+  welcomeIcon:  { fontSize: 48, marginBottom: 12 },
+  welcomeTitle: { fontSize: 20, fontWeight: '900', color: '#263238', marginBottom: 8 },
+  welcomeSub:   { fontSize: 13, color: '#546E7A', textAlign: 'center', lineHeight: 20 },
+
+  tipCard:      { backgroundColor: '#fff', borderRadius: 16, padding: 20, marginBottom: 16, elevation: 2 },
+  tipTitle:     { fontSize: 13, fontWeight: '900', color: '#263238', textTransform: 'uppercase',
+                  letterSpacing: 0.8, marginBottom: 14 },
+  tipItem:      { fontSize: 13, color: '#546E7A', marginBottom: 10, lineHeight: 18 },
 
   sectionTitle: { fontSize: 13, fontWeight: '800', color: '#263238', textTransform: 'uppercase',
                   letterSpacing: 0.8, marginBottom: 10 },

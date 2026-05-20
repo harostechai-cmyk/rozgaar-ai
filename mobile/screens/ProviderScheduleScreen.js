@@ -19,7 +19,7 @@ export default function ProviderScheduleScreen({ user }) {
       const all  = json.providers || [];
       const me   = all.find(p =>
         providerName && p.name.toLowerCase().includes(providerName.toLowerCase())
-      ) || all[0];
+      );
 
       if (!me) { setBookings([]); setLoading(false); return; }
 
@@ -53,14 +53,16 @@ export default function ProviderScheduleScreen({ user }) {
           onRefresh={() => { setRefreshing(true); load(); }} colors={['#263238']} />}>
 
         <Text style={s.dateLabel}>
-          All Bookings · {bookings.length} total
+          {bookings.length > 0 ? `All Bookings · ${bookings.length} total` : 'Your Schedule'}
         </Text>
 
         {bookings.length === 0 ? (
           <View style={s.emptyWrap}>
             <Text style={s.emptyIcon}>📅</Text>
             <Text style={s.emptyTitle}>No bookings yet</Text>
-            <Text style={s.emptySub}>Bookings will appear here once confirmed</Text>
+            <Text style={s.emptySub}>
+              When customers book your services through RozgaarAI, they will appear here automatically.
+            </Text>
           </View>
         ) : (
           bookings.map((b, i) => {
